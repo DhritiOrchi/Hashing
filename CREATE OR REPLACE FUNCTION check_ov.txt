@@ -1,0 +1,57 @@
+CREATE OR REPLACE FUNCTION check_overpay(p_emp_id NUMBER)
+RETURN NUMBER
+IS
+    v_hire_date     DATE;
+    v_salary        NUMBER;
+    v_job_id        VARCHAR2(20);
+    v_max_salary    NUMBER;
+    v_years         NUMBER;
+    v_allowed_pct   NUMBER;
+BEGIN
+    -- Check employee exists
+    SELECT hire_date, salary, job_id
+    INTO v_hire_date, v_salary, v_job_id
+    FROM employees
+    WHERE employee_id = p_emp_id;
+
+EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+        RETURN -1; -- employee missing
+END;
+/
+
+-- Continue function body
+DECLARE
+BEGIN
+    -- Check job exists
+    BEGIN
+        SELECT max_salary
+        INTO v_max_salary
+        FROM jobs
+        WHERE job_id = v_job_id;
+    EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+            RETURN -1; -- job data missing
+    END;
+
+    -- Calculate full years of service
+    v_years := FLOOR(MONTHS_BETWEEN(SYSDATE, v_hire_date) / 12);
+
+    -- Determine allowed percentage
+    IF v_years >= 10 THEN
+        v_allowed_pct := 0.95;
+    ELSIF v_years >= 5 THEN
+        v_allowed_pct := 0.90;
+    ELSE
+        v_allowed_pct := 0.85;
+    END IF;
+
+    -- Overpayment check
+    IF v_salary > (v_max_salary * v_allowed_pct) THEN
+        RETURN 1; -- overpaid
+    ELSE
+        RETURN 0; -- within allowed range
+    END IF;
+
+END check_overpay;
+/

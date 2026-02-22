@@ -1,0 +1,23 @@
+CREATE OR REPLACE TRIGGER trg_dept_salary_limit
+BEFORE UPDATE OF salary ON employees
+FOR EACH ROW
+DECLARE
+    v_total_salary NUMBER;
+BEGIN
+    -- Calculate department salary excluding the employee being updated
+    SELECT SUM(salary)
+    INTO v_total_salary
+    FROM employees
+    WHERE department_id = :OLD.department_id
+      AND employee_id != :OLD.employee_id;
+
+    -- Add the new salary of the employee
+    v_total_salary := v_total_salary + :NEW.salary;
+
+    -- Check limit
+    IF v_total_salary > 50000 THEN
+        RAISE_APPLICATION_ERROR(-20001,
+          'ERROR: Total salary in department exceeds $50,000.');
+    END IF;
+END;
+/
